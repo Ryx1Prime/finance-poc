@@ -59,7 +59,7 @@ def build(today: date) -> tuple[list[Customer], list[Account], list[Transaction]
             )
             accounts.append(savings)
 
-        salary = rng.randrange(60_000, 140_000, 1000)
+        salary = rng.randrange(90_000, 200_000, 1000)
         rent = rng.randrange(18_000, 40_000, 1000)
         phone = rng.choice([450, 600, 750])
         deposit = rng.randrange(3_000, 15_000, 1000)
