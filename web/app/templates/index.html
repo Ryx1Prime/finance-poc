@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-text">
+    <h1>Все ваши финансы в одном месте</h1>
+    <p class="lead">Счета, операции и расходы по категориям. Данные всегда под рукой, а вход защищён отдельным сервисом авторизации.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="/login">Войти</a>
+      <p class="hint">Пароль вводится на странице сервиса авторизации, а не на этом сайте.</p>
+    </div>
+  </div>
+
+  <div class="hero-preview" aria-hidden="true">
+    <div class="preview-card">
+      <div class="preview-head">
+        <span>Расходы за месяц</span>
+        <span class="tag">Пример</span>
+      </div>
+      <div class="preview-amount">48 320 ₽</div>
+      <ul class="bars">
+        <li>
+          <div class="bars-row"><span>Продукты</span><b>21 400 ₽</b></div>
+          <div class="bar"><i style="width: 72%"></i></div>
+        </li>
+        <li>
+          <div class="bars-row"><span>Транспорт</span><b>9 850 ₽</b></div>
+          <div class="bar"><i style="width: 33%"></i></div>
+        </li>
+        <li>
+          <div class="bars-row"><span>Кафе и рестораны</span><b>7 120 ₽</b></div>
+          <div class="bar"><i style="width: 24%"></i></div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="feature">
+    <h3>Счета и операции</h3>
+    <p>Карта и накопительный счёт, история операций с фильтром по месяцам.</p>
+  </div>
+  <div class="feature">
+    <h3>Расходы по категориям</h3>
+    <p>Видно, на что уходят деньги: продукты, транспорт, подписки и другое.</p>
+  </div>
+  <div class="feature">
+    <h3>Безопасный вход</h3>
+    <p>Сайт получает только те права, которые вы подтвердили, и показывает только ваши данные.</p>
+  </div>
+</section>
+{% endblock %}
