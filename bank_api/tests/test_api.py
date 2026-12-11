@@ -1,3 +1,4 @@
+"""Тесты Bank API: токены, права и доступ к чужим счетам."""
 from tests.conftest import ALICE_CARD, BOB_CARD, OTHER_KEY, headers
 
 

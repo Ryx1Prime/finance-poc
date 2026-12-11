@@ -1,3 +1,4 @@
+"""Общие фикстуры тестов кабинета: заглушки банка, Keycloak и Redis."""
 import fakeredis.aioredis
 import httpx
 import pytest

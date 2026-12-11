@@ -1,11 +1,11 @@
-"""Клиент внешнего сервиса: запросы в Bank API с токеном пользователя."""
+"""Запросы в Bank API с токеном пользователя."""
 from datetime import date
 
 import httpx
 
 from app.config import settings
 
-# В тестах сюда подставляется заглушка, чтобы не ходить в настоящий банк
+# В тестах сюда подставляется заглушка
 transport: httpx.AsyncBaseTransport | None = None
 
 

@@ -1,3 +1,6 @@
+"""Страницы личного кабинета: вход, выход и сводка по финансам."""
+import logging
+import time
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode
@@ -9,21 +12,24 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import bank, finance, sessions
+from app import bank, cache, finance, sessions
 from app.config import settings
 from app.oidc import oauth
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
+log = logging.getLogger("finance.web")
 
 BASE_DIR = Path(__file__).parent
 
 app = FastAPI(title="Мои финансы")
-# В cookie лежит только случайный номер сессии, сами токены хранятся в Redis
+# В cookie только номер сессии, токены хранятся в Redis
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.web_session_secret,
     session_cookie="finance_session",
     same_site="lax",
-    https_only=False,  # стенд работает по http; в промышленной системе здесь True
-    max_age=None,      # cookie живёт до закрытия браузера
+    https_only=False, # на стенде http; в промышленной системе должно быть True
+    max_age=None,
 )
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -46,15 +52,14 @@ templates.env.filters["short_date"] = short_date
 
 
 async def get_user(request: Request) -> dict | None:
-    """Данные вошедшего пользователя из Redis или None, если он не вошёл."""
+    """Пользователь из сессии или None."""
     sid = request.session.get("sid")
     return await sessions.load(sid) if sid else None
 
 
 def error_page(request: Request, title: str, message: str, status: int):
-    return templates.TemplateResponse(
-        request, "error.html", {"user": None, "title": title, "message": message}, status_code=status
-    )
+    context = {"user": None, "title": title, "message": message}
+    return templates.TemplateResponse(request, "error.html", context, status_code=status)
 
 
 @app.get("/")
@@ -67,17 +72,16 @@ async def index(request: Request):
 
 @app.get("/login")
 async def login(request: Request):
-    # Отправляем браузер на страницу входа Keycloak
     return await oauth.keycloak.authorize_redirect(request, settings.redirect_uri)
 
 
 @app.get("/callback")
 async def callback(request: Request):
     try:
-        # Меняем одноразовый code на токены: запрос идёт от сервера к Keycloak
         token = await oauth.keycloak.authorize_access_token(request)
     except OAuthError as exc:
-        return error_page(request, "Вход не выполнен", f"Сервис авторизации вернул ошибку: {exc.error}.", 400)
+        message = f"Сервис авторизации вернул ошибку: {exc.error}."
+        return error_page(request, "Вход не выполнен", message, 400)
 
     claims = token.get("userinfo") or {}
     user = {
@@ -86,9 +90,8 @@ async def callback(request: Request):
         "access_token": token["access_token"],
         "id_token": token["id_token"],
     }
-    # Сессия живёт столько же, сколько access-токен
     sid = await sessions.create(user, ttl=int(token.get("expires_in", 300)))
-    request.session.clear()  # новый вход, новый номер сессии
+    request.session.clear()
     request.session["sid"] = sid
     return RedirectResponse("/dashboard", status_code=303)
 
@@ -101,7 +104,7 @@ async def logout(request: Request):
         await sessions.delete(sid)
     request.session.clear()
 
-    # Завершаем сессию и в Keycloak, иначе следующий вход пройдёт без пароля
+    # Без выхода из Keycloak следующий вход пройдёт без пароля
     metadata = await oauth.keycloak.load_server_metadata()
     params = {
         "client_id": settings.client_id,
@@ -109,7 +112,8 @@ async def logout(request: Request):
     }
     if user:
         params["id_token_hint"] = user["id_token"]
-    return RedirectResponse(f"{metadata['end_session_endpoint']}?{urlencode(params)}", status_code=303)
+    url = f"{metadata['end_session_endpoint']}?{urlencode(params)}"
+    return RedirectResponse(url, status_code=303)
 
 
 @app.get("/dashboard")
@@ -119,18 +123,41 @@ async def dashboard(request: Request, month: str | None = None):
         return RedirectResponse("/login", status_code=303)
 
     period = finance.month_range(month, date.today())
+    started = time.perf_counter()
     try:
-        overview = await finance.build_overview(user["access_token"], period["first"], period["last"])
+        overview, source = await finance.get_overview(user, period)
     except bank.TokenRejected:
-        # Токен истёк: сбрасываем сессию и входим заново (Keycloak помнит пользователя)
+        # Токен истёк: сбрасываем сессию и входим заново
         await sessions.delete(request.session.pop("sid"))
         return RedirectResponse("/login", status_code=303)
     except bank.BankUnavailable:
-        return error_page(request, "Банк недоступен", "Не удалось получить данные. Попробуйте позже.", 502)
+        message = "Не удалось получить данные. Попробуйте позже."
+        return error_page(request, "Банк недоступен", message, 502)
+    elapsed_ms = round((time.perf_counter() - started) * 1000)
 
-    return templates.TemplateResponse(
-        request, "dashboard.html", {"user": user, "period": period, "overview": overview}
+    log.info(
+        "dashboard user=%s month=%s source=%s time=%d ms",
+        user["user_id"], period["key"], source, elapsed_ms,
     )
+    context = {
+        "user": user,
+        "period": period,
+        "overview": overview,
+        "source": source,
+        "elapsed_ms": elapsed_ms,
+    }
+    return templates.TemplateResponse(request, "dashboard.html", context)
+
+
+@app.post("/refresh")
+async def refresh(request: Request, month: str | None = None):
+    """Сбрасывает кеш пользователя за выбранный месяц."""
+    user = await get_user(request)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    period = finance.month_range(month, date.today())
+    await cache.forget(cache.make_key(user["user_id"], period["key"]))
+    return RedirectResponse(f"/dashboard?month={period['key']}", status_code=303)
 
 
 @app.get("/health")

@@ -1,3 +1,4 @@
+"""Общие фикстуры тестов Bank API: ключи, токены и тестовая база."""
 import time
 import uuid
 from datetime import date

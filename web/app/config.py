@@ -1,12 +1,12 @@
+"""Настройки личного кабинета из .env."""
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file="../.env", extra="ignore")
 
-    # Секреты берутся из общего .env в корне проекта
-    finance_web_secret: str  # секрет клиента finance-web в Keycloak
-    web_session_secret: str  # ключ подписи cookie
+    finance_web_secret: str
+    web_session_secret: str
 
     oidc_issuer: str = "http://keycloak:8080/realms/bank"
     client_id: str = "finance-web"

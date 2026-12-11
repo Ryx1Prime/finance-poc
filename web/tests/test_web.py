@@ -1,3 +1,4 @@
+"""Тесты страниц кабинета: вход, выход и сводка."""
 import asyncio
 from urllib.parse import parse_qs, urlparse
 

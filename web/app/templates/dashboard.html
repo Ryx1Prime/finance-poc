@@ -16,6 +16,16 @@
   </div>
 </div>
 
+<div class="data-info">
+  <span>
+    {% if source == "cache" %}Данные из кеша{% else %}Данные получены из банка{% endif %}
+    · {{ elapsed_ms }} мс
+  </span>
+  <form method="post" action="/refresh?month={{ period.key }}">
+    <button class="link-button" type="submit">Обновить данные</button>
+  </form>
+</div>
+
 <section class="stats">
   <div class="stat">
     <div class="stat-label">Доходы</div>

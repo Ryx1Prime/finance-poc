@@ -1,3 +1,4 @@
+"""Маршруты Bank API: счета клиента и операции по ним."""
 import time
 import uuid
 from datetime import date
@@ -30,7 +31,7 @@ def list_accounts(
     db: Session = Depends(get_db),
 ):
     simulate_latency()
-    # Идентификатор владельца берётся ТОЛЬКО из проверенного токена
+    # Владелец берётся только из проверенного токена
     return db.scalars(
         select(Account).where(Account.customer_id == principal.user_id).order_by(Account.kind)
     ).all()
@@ -49,7 +50,7 @@ def list_transactions(
         select(Account).where(Account.id == account_id, Account.customer_id == principal.user_id)
     )
     if account is None:
-        # Чужой счёт неотличим от несуществующего: не раскрываем, что он есть
+        # Чужой счёт даёт 404, а не 403: не раскрываем, что он существует
         raise HTTPException(404, "Счёт не найден")
     query = select(Transaction).where(Transaction.account_id == account.id)
     if date_from:

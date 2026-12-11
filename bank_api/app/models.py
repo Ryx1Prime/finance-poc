@@ -1,3 +1,4 @@
+"""Таблицы базы данных: клиенты, счета и операции."""
 import uuid
 from datetime import date
 
@@ -24,7 +25,7 @@ class Account(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(20))  # card / savings
+    kind: Mapped[str] = mapped_column(String(20))
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
 
     customer: Mapped[Customer] = relationship(back_populates="accounts")
@@ -37,7 +38,7 @@ class Transaction(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
     booked_on: Mapped[date] = mapped_column(Date, index=True)
-    # Сумма в копейках, расходы отрицательные
+    # Деньги хранятся целым числом копеек, расходы отрицательные
     amount_kopecks: Mapped[int] = mapped_column(BigInteger)
     category: Mapped[str] = mapped_column(String(50))
     counterparty: Mapped[str] = mapped_column(String(200))

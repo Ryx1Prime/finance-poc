@@ -1,3 +1,4 @@
+"""Проверка токена Keycloak и прав доступа (scope)."""
 import uuid
 from dataclasses import dataclass
 
@@ -9,14 +10,11 @@ from app.config import settings
 
 bearer = HTTPBearer(auto_error=False)
 
-# Клиент сам скачивает публичные ключи Keycloak и кеширует их
 jwks_client = jwt.PyJWKClient(settings.oidc_jwks_url, cache_keys=True)
 
 
 @dataclass(frozen=True)
 class Principal:
-    """Проверенная личность из токена: кто пришёл и что ему разрешено."""
-
     user_id: uuid.UUID
     scopes: frozenset[str]
 
@@ -35,7 +33,8 @@ def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
         claims = jwt.decode(
             creds.credentials,
             signing_key.key,
-            algorithms=["RS256"],  # алгоритм зафиксирован, чтобы его нельзя было подменить в заголовке токена
+            # Алгоритм зафиксирован, чтобы его нельзя было подменить в заголовке токена
+            algorithms=["RS256"],
             audience=settings.oidc_audience,
             issuer=settings.oidc_issuer,
             options={"require": ["exp", "iss", "aud", "sub"]},
@@ -47,11 +46,11 @@ def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
 
 
 def require_scope(scope: str):
-    """Зависимость: пускает только если в токене есть нужный scope."""
-
     def checker(principal: Principal = Depends(get_principal)) -> Principal:
         if scope not in principal.scopes:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Недостаточно прав: нужен scope {scope}")
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, f"Недостаточно прав: нужен scope {scope}"
+            )
         return principal
 
     return checker

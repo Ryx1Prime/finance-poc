@@ -1,7 +1,6 @@
 """Заполняет БД банка тестовыми данными: 10 клиентов, счета и операции за 6 месяцев.
 
-Запуск из папки bank_api:  uv run python ../scripts/seed_bank.py
-Данные детерминированы (фиксированный seed), повторный запуск пересоздаёт те же данные.
+Запуск из папки bank_api: uv run python ../scripts/seed_bank.py
 """
 import random
 import sys
@@ -23,7 +22,7 @@ from build_realm import NAMESPACE, USERS, user_id  # noqa: E402
 SEED = 42
 MONTHS = 6
 
-# Случайные траты: категория, получатели, диапазон суммы (руб.), среднее число операций в месяц
+# Категория, получатели, диапазон суммы (руб.), число операций в месяц
 SPENDING = [
     ("Продукты", ["Пятёрочка", "Магнит", "Лента", "ВкусВилл"], 150, 3500, 14),
     ("Кафе и рестораны", ["Кофемания", "Додо Пицца", "Subway", "Теремок"], 300, 2500, 6),
@@ -35,7 +34,7 @@ SPENDING = [
 
 
 def month_start(today: date, back: int) -> date:
-    """Первое число месяца, отстоящего на back месяцев назад от текущего."""
+    """Первое число месяца, который был back месяцев назад."""
     index = today.year * 12 + (today.month - 1) - back
     return date(index // 12, index % 12 + 1, 1)
 
@@ -52,7 +51,7 @@ def build(today: date) -> tuple[list[Customer], list[Account], list[Transaction]
         )
         accounts.append(card)
         savings = None
-        if number % 2 == 0:  # накопительный счёт у каждого второго клиента
+        if number % 2 == 0:
             savings = Account(
                 id=uuid.uuid5(NAMESPACE, f"{username}:savings"),
                 customer_id=uuid.UUID(user_id(username)), kind="savings", currency="RUB",
@@ -78,8 +77,9 @@ def build(today: date) -> tuple[list[Customer], list[Account], list[Transaction]
             add(card, start + timedelta(days=11), -phone, "Связь", "МТС")
             add(card, start + timedelta(days=14), -299, "Подписки", "Яндекс Плюс")
             if savings:
-                add(card, start + timedelta(days=10), -deposit, "Накопления", "Перевод на накопительный счёт")
-                add(savings, start + timedelta(days=10), deposit, "Накопления", "Перевод с карты")
+                day = start + timedelta(days=10)
+                add(card, day, -deposit, "Накопления", "Перевод на накопительный счёт")
+                add(savings, day, deposit, "Накопления", "Перевод с карты")
             for category, who, low, high, per_month in SPENDING:
                 for _ in range(max(1, round(rng.gauss(per_month, per_month / 4)))):
                     day = start + timedelta(days=rng.randrange(0, 28))
@@ -99,7 +99,11 @@ def seed(session: Session, today: date) -> dict:
     session.flush()
     session.add_all(transactions)
     session.commit()
-    return {"customers": len(customers), "accounts": len(accounts), "transactions": len(transactions)}
+    return {
+        "customers": len(customers),
+        "accounts": len(accounts),
+        "transactions": len(transactions),
+    }
 
 
 def main() -> None:

@@ -1,3 +1,4 @@
+"""Схемы ответов API."""
 import uuid
 from datetime import date
 

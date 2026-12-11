@@ -1,3 +1,4 @@
+"""Тесты выбора месяца и расчёта сводки."""
 from datetime import date
 
 from app.finance import month_range, summarize

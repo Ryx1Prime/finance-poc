@@ -1,7 +1,6 @@
 """Собирает keycloak/realm-bank.json из realm-export.json и добавляет 10 тестовых пользователей.
 
-Запуск из корня проекта:  python3 scripts/build_realm.py
-Секреты берутся из .env, поэтому итоговый файл в git не попадает.
+Запуск из корня проекта: python3 scripts/build_realm.py
 """
 import json
 import uuid
@@ -9,8 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Фиксированное пространство имён: один и тот же username всегда даёт один и тот же UUID.
-# Тот же расчёт использует генератор данных банка, поэтому id в Keycloak и в БД совпадают.
+# uuid5: один username всегда даёт один UUID, поэтому id в Keycloak и в БД совпадают
 NAMESPACE = uuid.UUID("6f1d2c9e-3b7a-4f58-9a41-0c5d8e2b7a10")
 
 USERS = [
@@ -45,11 +43,12 @@ def main() -> None:
     env = read_env(ROOT / ".env")
     realm = json.loads((ROOT / "keycloak" / "realm-export.json").read_text(encoding="utf-8"))
 
-    # В экспорте секрет клиента замаскирован звёздочками, задаём его сами
+    # В экспорте секрет замаскирован звёздочками
     for client in realm["clients"]:
         if client["clientId"] == "finance-web":
             client["secret"] = env["FINANCE_WEB_SECRET"]
-            client.setdefault("attributes", {})["post.logout.redirect.uris"] = "http://localhost:8000/"
+            attributes = client.setdefault("attributes", {})
+            attributes["post.logout.redirect.uris"] = "http://localhost:8000/"
 
     realm["users"] = [
         {
@@ -70,7 +69,6 @@ def main() -> None:
     out = ROOT / "keycloak" / "realm-bank.json"
     out.write_text(json.dumps(realm, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Готово: {out.relative_to(ROOT)}, пользователей: {len(USERS)}")
-
 
 
 if __name__ == "__main__":

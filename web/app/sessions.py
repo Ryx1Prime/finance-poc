@@ -1,4 +1,4 @@
-"""Серверные сессии в Redis: токены хранятся здесь и в браузер не попадают."""
+"""Сессии в Redis: токены хранятся здесь, а не в браузере."""
 import json
 import secrets
 
@@ -10,7 +10,7 @@ redis_client = aioredis.from_url(settings.redis_url, decode_responses=True)
 
 
 async def create(data: dict, ttl: int) -> str:
-    sid = secrets.token_urlsafe(32)  # случайный номер сессии, угадать его нельзя
+    sid = secrets.token_urlsafe(32)
     await redis_client.set(f"sess:{sid}", json.dumps(data), ex=ttl)
     return sid
 

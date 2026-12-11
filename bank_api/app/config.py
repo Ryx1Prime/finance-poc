@@ -1,3 +1,4 @@
+"""Настройки банковского сервиса из .env."""
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,12 +11,11 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
 
-    # Keycloak: издатель токенов и адрес, откуда берём публичные ключи
     oidc_issuer: str = "http://keycloak:8080/realms/bank"
     oidc_jwks_url: str = "http://keycloak:8080/realms/bank/protocol/openid-connect/certs"
     oidc_audience: str = "bank-api"
 
-    # Искусственная задержка, имитирующая «внешний сервис» (для демонстрации кеша)
+    # Задержка имитирует медленный внешний сервис, чтобы был виден эффект кеша
     simulated_latency_ms: int = 300
 
     @property

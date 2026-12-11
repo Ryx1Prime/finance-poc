@@ -1,10 +1,10 @@
-"""Бизнес-логика страницы: выбор месяца и сводка по операциям."""
+"""Выбор месяца и сводка по операциям."""
 import asyncio
 import calendar
 import re
 from datetime import date, timedelta
 
-from app import bank
+from app import bank, cache
 
 MONTH_NAMES = [
     "январь", "февраль", "март", "апрель", "май", "июнь",
@@ -12,12 +12,12 @@ MONTH_NAMES = [
 ]
 KIND_NAMES = {"card": "Карта", "savings": "Накопительный счёт"}
 
-# Переводы между своими счетами не считаем ни доходом, ни расходом
+# Переводы между своими счетами - не доход и не расход
 INTERNAL_CATEGORIES = {"Накопления"}
 
 
 def month_range(month: str | None, today: date) -> dict:
-    """Границы месяца и ссылки на соседние. Если параметр некорректный, берём текущий месяц."""
+    """Границы месяца; при неверном параметре берётся текущий."""
     match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", month or "")
     year, number = (int(match[1]), int(match[2])) if match else (today.year, today.month)
     first = date(year, number, 1)
@@ -40,7 +40,7 @@ def month_range(month: str | None, today: date) -> dict:
 
 
 def summarize(rows: list[dict]) -> dict:
-    """Доходы, расходы и расходы по категориям. Все значения простые, чтобы их можно было кешировать."""
+    """Доходы, расходы и разбивка по категориям."""
     real = [r for r in rows if r["category"] not in INTERNAL_CATEGORIES]
     income = sum(r["amount_kopecks"] for r in real if r["amount_kopecks"] > 0)
     expenses = -sum(r["amount_kopecks"] for r in real if r["amount_kopecks"] < 0)
@@ -69,7 +69,7 @@ def summarize(rows: list[dict]) -> dict:
 
 
 async def build_overview(token: str, first: date, last: date) -> dict:
-    """Забирает данные у банка и собирает всё, что нужно странице."""
+    """Собирает данные страницы из ответов банка."""
     accounts = await bank.get_accounts(token)
     per_account = await asyncio.gather(
         *(bank.get_transactions(token, a["id"], first, last) for a in accounts)
@@ -87,3 +87,14 @@ async def build_overview(token: str, first: date, last: date) -> dict:
     ]
     rows.sort(key=lambda r: r["date"], reverse=True)
     return {"transactions": rows, **summarize(rows)}
+
+
+async def get_overview(user: dict, period: dict) -> tuple[dict, str]:
+    """Сводка за месяц из кеша или банка и название источника."""
+    key = cache.make_key(user["user_id"], period["key"])
+    cached = await cache.get(key)
+    if cached is not None:
+        return cached, "cache"
+    overview = await build_overview(user["access_token"], period["first"], period["last"])
+    await cache.put(key, overview)
+    return overview, "bank"
