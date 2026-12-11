@@ -49,6 +49,7 @@ def main() -> None:
     for client in realm["clients"]:
         if client["clientId"] == "finance-web":
             client["secret"] = env["FINANCE_WEB_SECRET"]
+            client.setdefault("attributes", {})["post.logout.redirect.uris"] = "http://localhost:8000/"
 
     realm["users"] = [
         {
@@ -69,6 +70,7 @@ def main() -> None:
     out = ROOT / "keycloak" / "realm-bank.json"
     out.write_text(json.dumps(realm, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Готово: {out.relative_to(ROOT)}, пользователей: {len(USERS)}")
+
 
 
 if __name__ == "__main__":

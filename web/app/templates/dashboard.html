@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}{{ period.title }}. Мои финансы{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ period.title }}</h1>
+    <p class="muted">Здравствуйте, {{ user.name }}. Ваши счета и операции за месяц.</p>
+  </div>
+  <div class="month-switch">
+    <a class="btn btn-ghost" href="/dashboard?month={{ period.previous.key }}">&larr; {{ period.previous.name }}</a>
+    {% if period.next %}
+    <a class="btn btn-ghost" href="/dashboard?month={{ period.next.key }}">{{ period.next.name }} &rarr;</a>
+    {% endif %}
+  </div>
+</div>
+
+<section class="stats">
+  <div class="stat">
+    <div class="stat-label">Доходы</div>
+    <div class="stat-value income">{{ overview.income | rub }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Расходы</div>
+    <div class="stat-value">{{ overview.expenses | rub }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Итог месяца</div>
+    <div class="stat-value {% if overview.balance >= 0 %}income{% endif %}">{{ overview.balance | rub }}</div>
+  </div>
+</section>
+
+{% if overview.transactions %}
+
+<section class="card">
+  <h2>Расходы по категориям</h2>
+  {% if overview.categories %}
+  <ul class="bars">
+    {% for c in overview.categories %}
+    <li>
+      <div class="bars-row">
+        <span>{{ c.name }} <span class="muted">· {{ c.percent }}%</span></span>
+        <b>{{ c.amount | rub }}</b>
+      </div>
+      <div class="bar"><i style="width: {{ c.width }}%"></i></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Расходов за этот месяц нет.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Операции</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>Описание</th>
+          <th class="num">Сумма</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in overview.transactions %}
+        <tr>
+          <td class="date">{{ t.date | short_date }}</td>
+          <td>
+            {{ t.counterparty }}
+            <div class="sub">{{ t.category }} · {{ t.account }}</div>
+          </td>
+          <td class="num {% if t.amount_kopecks > 0 %}income{% endif %}">{{ t.amount_kopecks | rub }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% else %}
+
+<section class="card empty">
+  <h2>Операций нет</h2>
+  <p class="muted">За этот месяц по вашим счетам нет операций. Выберите другой месяц.</p>
+</section>
+
+{% endif %}
+{% endblock %}
